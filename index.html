@@ -157,7 +157,26 @@ body{min-height:0}
 .aircraft-tag{pointer-events:none}.atc-data-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}.atc-data-controls label{display:block;font-size:9px;color:var(--muted)}.atc-data-controls input{display:block;width:100%;min-width:0;padding:5px;border:1px solid var(--line);border-radius:5px;background:#0c1721;color:var(--text);font-size:11px}#dock #tabs button.hidden{display:none!important}#startMenuModal{max-height:94dvh;overflow:auto}
 
 #startMenuModal{max-height:94dvh;overflow:auto}#startMenu .choices{margin:14px 0}#startMenu .choice{min-height:76px}#newGameSetup .modalactions{display:flex;justify-content:space-between;margin-top:12px}#dock #tabs button.hidden{display:none!important}
-.aircraft-tag{pointer-events:none}.aircraft-tag rect{stroke-linejoin:round}</style>
+.aircraft-tag{pointer-events:none}.aircraft-tag rect{stroke-linejoin:round}
+/* Compact, closable operations menu and persistent reopen launcher. */
+#dock.side{width:42px!important}
+#dock #pn{top:0;padding:6px;width:min(270px,calc(100vw - 62px));max-height:calc(100dvh - 76px);gap:4px}
+#dock #tabs button{width:40px;min-width:40px;height:40px;min-height:40px;border-radius:8px}
+#dock .dock-close{position:absolute;z-index:5;left:calc(51px + min(270px,calc(100vw - 62px)) - 34px);top:5px;width:27px;height:27px;min-height:27px;padding:0;border-radius:7px;background:#263b49;border-color:#496371;font-size:18px;line-height:1}
+#dock #pn .panelhead{padding-right:32px}
+#dock.menu-hidden{display:none!important}
+.dock-reopen{position:fixed;left:8px;top:64px;z-index:1101;width:44px;height:48px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid #55c8d8;border-radius:9px;background:#142b38;color:#eaffff;box-shadow:0 4px 14px #0008}
+.dock-reopen span{font-size:19px;line-height:22px}.dock-reopen small{font-size:8px;line-height:10px}
+.dock-reopen.hidden{display:none!important}
+#dock #tabs button{transition:background .12s,border-color .12s}
+#dock #tabs button.on{box-shadow:inset 0 0 0 1px #55c8d855,0 2px 8px #0005}
+#dock #pn select,#dock #pn input[type=number]{max-width:100%;padding:7px 9px!important;border-radius:7px!important;font-size:11px!important}
+@media(max-width:700px){
+ #dock #pn{left:46px;width:min(250px,calc(100vw - 56px));padding:5px;max-height:calc(100dvh - 62px)}
+ #dock .dock-close{left:calc(46px + min(250px,calc(100vw - 56px)) - 32px);top:4px;width:25px;height:25px;min-height:25px}
+ .dock-reopen{left:6px;top:54px;width:40px;height:44px}
+}
+</style>
 </head>
 <body>
 <div class="app hidden" id="gameShell">
@@ -204,6 +223,7 @@ body{min-height:0}
    <button data-t="finance" title="Airport investments">£ <small>Invest</small></button>
    <button data-t="log" title="Operations log">≡ <small>Log</small></button>
   </nav>
+  <button id="dockPanelClose" class="dock-close" type="button" aria-label="Close operations menu" title="Close menu">×</button>
   <div id="pn">
    <section class="panel hidden" data-panel="traffic">
     <div class="panelhead"><h2>Flight traffic</h2><span class="pill" id="queueCount">0 flights</span></div>
@@ -220,6 +240,7 @@ body{min-height:0}
    <section class="panel hidden" data-panel="log"><div class="panelhead"><h2>Operations log</h2><button id="clearLog">Clear</button></div><div class="log" id="log"><div>08:00 · Airport operations online.</div></div></section>
   </div>
  </aside>
+ <button id="dockReopen" class="dock-reopen hidden" type="button" aria-label="Reopen operations menu"><span id="dockReopenIcon">⌖</span><small id="dockReopenLabel">MENU</small></button>
 </div>
 <div class="footer">ATC Game · Early playable build · Simplified airport layout for performance</div>
 </div>
@@ -405,7 +426,9 @@ function buildAirportGeometry(){
 }
 function selectFlight(id){state.selected=id;showTab("control");$("aircraftDrawer").classList.add("hidden");update()}
 let activeTab="",flightListMode="arrival",radarSelectionKey="";
-function showTab(tab){const wasOpen=!$("dock").classList.contains("panel-closed");if(tab&&tab===activeTab&&wasOpen)tab=null;activeTab=tab;document.querySelectorAll("#pn [data-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.panel!==tab));document.querySelectorAll("#tabs button[data-t]").forEach(b=>b.classList.toggle("on",!!tab&&(b.id==="arrivalListBtn"||b.id==="departureListBtn"?tab==="traffic"&&((b.id==="arrivalListBtn"&&flightListMode==="arrival")||(b.id==="departureListBtn"&&flightListMode==="departure")):b.dataset.t===tab)));$("dock").classList.toggle("panel-closed",!tab);$("ph").setAttribute("aria-expanded",String(!!tab));$("ph").setAttribute("aria-label",tab?"Minimise ATC panel":"Open ATC panel");$("chev").textContent=tab?"⌄":"⌃";if(tab==="finance")$("financeFunds").textContent=money(state.money);if(tab==="traffic")renderFlights()}
+function menuIconForTab(tab){return ({traffic:flightListMode==="arrival"?"↘":"↗",control:"⌖",approach:"◉",airport:"▦",finance:"£",log:"≡"})[tab]||"☰"}
+function setDockHidden(hidden){$("dock").classList.toggle("menu-hidden",hidden);$("dockReopen").classList.toggle("hidden",!hidden);$("dockReopenIcon").textContent=menuIconForTab(activeTab);$("dockReopenLabel").textContent=activeTab?(activeTab==="traffic"?(flightListMode==="arrival"?"ARR":"DEP"):activeTab.toUpperCase().slice(0,4)):"MENU"}
+function showTab(tab){const wasOpen=!$("dock").classList.contains("panel-closed");if(tab&&tab===activeTab&&wasOpen)tab=null;activeTab=tab;document.querySelectorAll("#pn [data-panel]").forEach(p=>p.classList.toggle("hidden",p.dataset.panel!==tab));document.querySelectorAll("#tabs button[data-t]").forEach(b=>b.classList.toggle("on",!!tab&&(b.id==="arrivalListBtn"||b.id==="departureListBtn"?tab==="traffic"&&((b.id==="arrivalListBtn"&&flightListMode==="arrival")||(b.id==="departureListBtn"&&flightListMode==="departure")):b.dataset.t===tab)));$("dock").classList.toggle("panel-closed",!tab);$("ph").setAttribute("aria-expanded",String(!!tab));$("ph").setAttribute("aria-label",tab?"Minimise ATC panel":"Open ATC panel");$("chev").textContent=tab?"⌄":"⌃";if(tab==="finance")$("financeFunds").textContent=money(state.money);if(tab==="traffic")renderFlights();setDockHidden(false);$("dockReopenIcon").textContent=menuIconForTab(tab);$("dockReopenLabel").textContent=tab?(tab==="traffic"?(flightListMode==="arrival"?"ARR":"DEP"):tab.toUpperCase().slice(0,4)):"MENU"}
 function bindFlightPanel(el,f){el.querySelectorAll("button[data-act]").forEach(b=>b.onclick=()=>action(f,b.dataset.act));const alt=el.querySelector("[data-hold-altitude]");if(alt)alt.onchange=()=>{f.holdAltitude=Math.max(1000,Math.min(20000,Math.round(Number(alt.value)/500)*500));alt.value=f.holdAltitude;log(f.call+" holding altitude set to "+f.holdAltitude.toLocaleString("en-GB")+" feet.");update()};const rs=el.querySelector("[data-runway]");if(rs)rs.onchange=()=>{if(f.kind==="arrival")f.landingRunway=rs.value;else f.takeoffRunway=rs.value;f.runway=rs.value;log(f.call+" assigned runway "+rs.value);update()};const hdg=el.querySelector("[data-heading]");if(hdg)hdg.onchange=()=>{f.heading=(Number(hdg.value)+360)%360;f.headingOverride=true;update()};const spd=el.querySelector("[data-speed]");if(spd)spd.onchange=()=>{f.airspeed=Math.max(90,Math.min(320,Number(spd.value)));update()};const altSet=el.querySelector("[data-altitude]");if(altSet)altSet.onchange=()=>{f.altitude=Math.max(0,Math.min(41000,Number(altSet.value)));update()}}
 function renderDrawer(){const f=state.flights.find(x=>x.id===state.selected);if(!f){$("aircraftDrawer").classList.add("hidden");return}$("drawerTitle").textContent=f.call+" · "+f.type;$("drawerBody").innerHTML=$("selection").innerHTML;$("aircraftDrawer").classList.remove("hidden");bindFlightPanel($("drawerBody"),f)}
 function renderATC(){const fill=(id,arr)=>{const el=$(id);el.innerHTML="";if(!arr.length){el.innerHTML="<div class=atcitem>No flights in sequence</div>";return}arr.forEach(f=>{const d=document.createElement("div");d.className="atcitem";d.innerHTML="<strong>"+f.call+" · "+f.type+"</strong><small>"+(f.origin||"—")+" → "+(f.destination||"—")+"<br>"+f.status+" · RWY "+(f.kind==="arrival"?(f.landingRunway||f.runway):(f.takeoffRunway||f.runway))+" · Stand "+standNumber(f)+"<br>"+(f.eta!=null?f.eta+" min ETA":"Ground movement")+"</small>";d.onclick=()=>{selectFlight(f.id);$("atcOverlay").classList.add("hidden")};el.append(d)})};fill("atcArrivals",state.flights.filter(f=>f.kind==="arrival"));fill("atcDepartures",state.flights.filter(f=>f.kind==="departure"))}
@@ -532,7 +555,8 @@ $("pauseBtn").onclick=()=>{state.paused=!state.paused;update()};$("speedBtn").on
 $("clearLog").onclick=()=>$("log").innerHTML="";
 $("financeBuild").onclick=()=>$("buildBtn").click();
 $("ph").onclick=()=>showTab(activeTab?null:"airport");
-$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(!b)return;if(b.dataset.t==="approach"){showTab(null);$("atcOverlay").classList.remove("hidden");renderATC();renderRadar();return}if(b.id==="arrivalListBtn"||b.id==="departureListBtn"){const next=b.id==="arrivalListBtn"?"arrival":"departure";if(activeTab==="traffic"&&flightListMode===next&&!$("dock").classList.contains("panel-closed")){showTab(null);return}flightListMode=next;showTab("traffic");renderFlights();return}showTab(b.dataset.t)});
+$("dockPanelClose").onclick=()=>setDockHidden(true);$("dockReopen").onclick=()=>{setDockHidden(false);if(!activeTab)showTab("airport");};
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-t]");if(!b)return;if(b.dataset.t==="approach"){showTab(null);$("atcOverlay").classList.remove("hidden");renderATC();renderRadar();setDockHidden(true);return}if(b.id==="arrivalListBtn"||b.id==="departureListBtn"){const next=b.id==="arrivalListBtn"?"arrival":"departure";if(activeTab==="traffic"&&flightListMode===next&&!$("dock").classList.contains("panel-closed")){showTab(null);return}flightListMode=next;showTab("traffic");renderFlights();return}showTab(b.dataset.t)});
 
 $("dockBuildBtn").onclick=()=>$("tabs").querySelector("[data-t=finance]").click();$("openRadarFromDock").onclick=()=>{$("atcOverlay").classList.remove("hidden");renderATC();renderRadar()};
 $("zoomIn").onclick=()=>setMapZoom(mapZoom*1.25);$("zoomOut").onclick=()=>setMapZoom(mapZoom/1.25);$("zoomReset").onclick=resetMapView;
